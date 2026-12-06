@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hệ Thống Tra Cứu Kết Quả Học Sinh</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Thư viện đọc file Excel -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --bg-page: #f7f7f9;
+      --bg-white: #ffffff;
+      --text-strong: #09090b;
+      --text-main: #18181b;
+      --text-sub: #3f3f46;
+      --text-muted: #71717a;
+      --border: #e4e4e8;
+      --border-hover: #c4c4cc;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --muted-surface: #f4f4f6;
+      --mirror-surface: linear-gradient(155deg, #ffffff 0%, #fcfcfd 60%, #f5f5f7 100%);
+      --mirror-icon: linear-gradient(135deg, #ffffff 0%, #f1f1f4 55%, #e7e7eb 100%);
+      --emerald-50: #ecfdf5;
+      --emerald-200: #a7f3d0;
+      --emerald-500: #10b981;
+      --emerald-700: #047857;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --warning: #d97706;
+      --warning-bg: #fffbeb;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: 'Inter', sans-serif; background-color: var(--bg-page);
+      background-image: radial-gradient(ellipse 80% 50% at 50% -10%, #ffffff 0%, #f8f8fa 65%, #f1f1f4 100%);
+      color: var(--text-main); min-height: 100vh; display: flex; flex-direction: column;
+    }
+    a { color: inherit; text-decoration: none; }
+    .hidden { display: none !important; }
+    
+    /* --- HEADER --- */
+    .site-header {
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30;
+    }
+    .header-inner { max-width: 64rem; margin: 0 auto; padding: 1rem; display: flex; justify-content: space-between; align-items: center; }
+    .brand-wrap { display: flex; align-items: center; gap: 0.75rem; }
+    .brand-logo { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; background: var(--text-strong); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+    .brand-title { font-size: 1.125rem; font-weight: 700; margin: 0; }
+    .brand-subtitle { margin: 0; font-size: 0.75rem; color: var(--text-sub); }
+    .btn-logout { padding: 0.4rem 0.8rem; border-radius: 0.5rem; border: 1px solid var(--border); background: #fff; cursor: pointer; font-weight: 600; font-size: 0.8rem; }
+    .btn-logout:hover { background: var(--muted-surface); }
+
+    /* --- AUTH (LOGIN) --- */
+    .auth-container { flex: 1; display: flex; align-items: center; justify-content: center; padding: 2rem; }
+    .auth-card { background: var(--bg-white); padding: 2.5rem; border-radius: 1rem; box-shadow: 0 10px 30px rgba(0,0,0,0.05); width: 100%; max-width: 400px; border: 1px solid var(--border); }
+    .auth-card h2 { text-align: center; margin-top: 0; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem; }
+    .form-group input { width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; font-size: 1rem; outline: none; }
+    .form-group input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+    .btn-primary { width: 100%; padding: 0.75rem; background: var(--accent); color: #fff; border: none; border-radius: 0.5rem; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .err-msg { color: var(--danger); font-size: 0.85rem; text-align: center; margin-top: 1rem; min-height: 1.2rem; }
+
+    /* --- MAIN CONTAINER --- */
+    .main-container { flex: 1; width: 100%; max-width: 64rem; margin: 0 auto; padding: 2rem 1rem; }
+    .hero { text-align: center; margin-bottom: 2.5rem; }
+    .hero h1 { font-size: 2rem; font-weight: 800; margin: 0 0 0.5rem; letter-spacing: -0.02em; }
+    .hero p { color: var(--text-muted); font-size: 1rem; max-width: 40rem; margin: 0 auto; }
+
+    /* --- CARD GRID --- */
+    .services-grid { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
+    @media (min-width: 768px) { .services-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .services-grid { grid-template-columns: repeat(3, 1fr); } }
+    
+    .card {
+      position: relative; overflow: hidden; background: var(--mirror-surface); border-radius: 1rem; padding: 1.25rem;
+      border: 1px solid var(--border); box-shadow: 0 1px 4px rgba(9,9,11,0.04); display: flex; flex-direction: column; justify-content: space-between; gap: 1rem;
+      transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+    }
+    .card:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(9,9,11,0.08); border-color: var(--border-hover); }
+    .card-body { display: flex; flex-direction: column; gap: 0.75rem; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; }
+    .card-icon { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; background: var(--mirror-icon); border: 1px solid #dedee3; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; }
+    .badge { font-size: 0.7rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-weight: 600; border: 1px solid transparent; }
+    .badge-live { background: var(--emerald-50); color: var(--emerald-700); border-color: var(--emerald-200); }
+    .badge-warn { background: var(--warning-bg); color: var(--warning); border-color: #fde68a; }
+    .badge-blue { background: #eff6ff; color: var(--accent-hover); border-color: #bfdbfe; }
+    
+    .card-title { font-size: 1.05rem; font-weight: 700; margin: 0; }
+    .card-desc { font-size: 0.85rem; color: var(--text-muted); margin: 0; line-height: 1.5; }
+    
+    .stat-box { display: flex; justify-content: space-around; padding: 0.75rem; background: var(--muted-surface); border-radius: 0.75rem; border: 1px solid var(--border); text-align: center; }
+    .stat-item { display: flex; flex-direction: column; }
+    .stat-val { font-size: 1.25rem; font-weight: 800; }
+    .stat-lbl { font-size: 0.65rem; font-weight: 600; color: var(--text-muted); text-transform: uppercase; }
+
+    .btn-card { width: 100%; padding: 0.6rem; border-radius: 0.5rem; font-size: 0.85rem; font-weight: 600; border: none; cursor: pointer; text-align: center; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 0.4rem; }
+    .btn-card.outline { background: #fff; border: 1px solid var(--border); color: var(--text-main); }
+    .btn-card.outline:hover { background: var(--muted-surface); }
+    .btn-card.primary { background: var(--accent); color: #fff; }
+    .btn-card.primary:hover { background: var(--accent-hover); }
+
+    /* --- ADMIN TABS --- */
+    .tabs { display: flex; gap: 0.5rem; border-bottom: 1px solid var(--border); margin-bottom: 1.5rem; overflow-x: auto; }
+    .tab-btn { padding: 0.75rem 1rem; background: none; border: none; border-bottom: 3px solid transparent; font-weight: 600; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .admin-panel { display: none; }
+    .admin-panel.active { display: block; }
+    
+    .upload-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+    .upload-card { background: #fff; padding: 1.5rem; border-radius: 0.75rem; border: 1px solid var(--border); text-align: center; }
+    .upload-card h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .upload-card input[type="file"] { display: block; width: 100%; padding: 0.5rem; border: 1px dashed var(--border); border-radius: 0.5rem; margin-top: 1rem; cursor: pointer; }
+    
+    .tbl-wrap { overflow-x: auto; background: #fff; border-radius: 0.75rem; border: 1px solid var(--border); }
+    .tbl { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    .tbl th, .tbl td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+    .tbl th { background: var(--muted-surface); font-weight: 600; color: var(--text-sub); }
+    .btn-sm { padding: 0.3rem 0.6rem; border-radius: 0.3rem; border: 1px solid var(--border); background: #fff; cursor: pointer; font-weight: 600; font-size: 0.75rem; margin-right: 0.25rem; }
+    .btn-sm:hover { background: var(--muted-surface); }
+    .btn-sm.danger { color: var(--danger); border-color: #fecaca; }
+    .btn-sm.danger:hover { background: var(--danger-bg); }
+    
+    .vis-list { background: #fff; border-radius: 0.75rem; border: 1px solid var(--border); padding: 0.5rem; }
+    .vis-row { display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-bottom: 1px solid var(--border); }
+    .vis-row:last-child { border-bottom: none; }
+    .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .2s; border-radius: 24px; }
+    .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .2s; border-radius: 50%; }
+    input:checked + .slider { background-color: var(--accent); }
+    input:checked + .slider:before { transform: translateX(20px); }
+
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 100; padding: 1rem; }
+    .modal-content { background: #fff; border-radius: 1rem; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 2rem; position: relative; }
+    .modal-close { position: absolute; top: 1rem; right: 1rem; background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted); }
+    
+    .list-item { padding: 0.75rem; border-left: 3px solid var(--border); background: var(--muted-surface); border-radius: 0.5rem; margin-bottom: 0.5rem; font-size: 0.9rem; }
+    .list-item.bad { border-left-color: var(--danger); background: var(--danger-bg); }
+    .list-item.good { border-left-color: var(--emerald-500); background: var(--emerald-50); }
+    
+    .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(100px); background: var(--text-strong); color: #fff; padding: 0.75rem 1.5rem; border-radius: 0.5rem; transition: 0.3s; z-index: 200; opacity: 0; }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-wrap">
+        <div class="brand-logo">🎓</div>
+        <div>
+          <h1 class="brand-title">Hệ Thống Tra Cứu</h1>
+          <p class="brand-subtitle">Kết quả học sinh</p>
+        </div>
+      </div>
+      <button id="btnLogout" class="btn-logout hidden" onclick="logout()">Đăng xuất</button>
+    </div>
+  </header>
+
+  <!-- 1. TRANG ĐĂNG NHẬP -->
+  <div id="view-login" class="auth-container">
+    <div class="auth-card">
+      <h2>Đăng Nhập</h2>
+      <p style="text-align:center; color:var(--text-muted); font-size:0.9rem; margin-bottom:1.5rem">Dành cho Học sinh & Quản trị viên</p>
+      <form id="loginForm">
+        <div class="form-group">
+          <label>Tên đăng nhập</label>
+          <input type="text" id="username" required placeholder="Ví dụ: admin">
+        </div>
+        <div class="form-group">
+          <label>Mật khẩu</label>
+          <input type="password" id="password" required placeholder="••••••">
+        </div>
+        <button type="submit" class="btn-primary" id="btnLogin">Đăng nhập</button>
+        <div id="loginErr" class="err-msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. TRANG HỌC SINH -->
+  <main id="view-student" class="main-container hidden">
+    <div class="hero">
+      <h1 id="stGreeting">Xin chào, Học sinh</h1>
+      <p>Tổng hợp toàn bộ kết quả rèn luyện, phong trào và học tập của bạn trong học kỳ này.</p>
+    </div>
+    <div class="services-grid" id="studentGrid"></div>
+  </main>
+
+  <!-- 3. TRANG ADMIN -->
+  <main id="view-admin" class="main-container hidden">
+    <div class="hero" style="margin-bottom:1.5rem">
+      <h1>Trang Quản Trị</h1>
+    </div>
+    
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('tab-upload')">📤 Tải dữ liệu Excel</button>
+      <button class="tab-btn" onclick="switchTab('tab-visibility')">👁️ Cấu hình hiển thị</button>
+      <button class="tab-btn" onclick="switchTab('tab-accounts')">👥 Quản lý tài khoản</button>
+    </div>
+
+    <div id="tab-upload" class="admin-panel active">
+      <div class="upload-grid">
+        <div class="upload-card">
+          <h3>📕 Điểm rèn luyện</h3>
+          <p style="font-size:0.8rem;color:var(--text-muted)">Tải lên file DRL.xlsx</p>
+          <input type="file" class="file-input" data-type="drl" accept=".xlsx, .xls">
+        </div>
+        <div class="upload-card">
+          <h3>🎯 Điểm phong trào</h3>
+          <p style="font-size:0.8rem;color:var(--text-muted)">Tải lên file PhongTrao.xlsx</p>
+          <input type="file" class="file-input" data-type="phong_trao" accept=".xlsx, .xls">
+        </div>
+        <div class="upload-card">
+          <h3>📚 Điểm học tập</h3>
+          <p style="font-size:0.8rem;color:var(--text-muted)">Tải lên file HocTap.xlsx</p>
+          <input type="file" class="file-input" data-type="hoc_tap" accept=".xlsx, .xls">
+        </div>
+      </div>
+      <div id="uploadStatus" style="margin-top:1rem; font-weight:600; color:var(--accent)"></div>
+    </div>
+
+    <div id="tab-visibility" class="admin-panel">
+      <div class="vis-list" id="visList"></div>
+    </div>
+
+    <div id="tab-accounts" class="admin-panel">
+      <div style="margin-bottom:1rem; display:flex; gap:1rem;">
+        <button class="btn-primary" style="width:auto" onclick="bulkCreateAccounts()">➕ Tạo tài khoản hàng loạt (HS chưa có)</button>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl" id="accountsTable">
+          <thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <div id="modal" class="modal-overlay">
+    <div class="modal-content">
+      <button class="modal-close" onclick="closeModal()">&times;</button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">Thông báo</div>
+
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, getDocs, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // ==========================================
+    // ✅ ĐÃ CẬP NHẬT CẤU HÌNH FIREBASE CỦA BẠN
+    // ==========================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyDwwoHDC96Fa_41CZ62ln6xi1a8kJSMILM",
+      authDomain: "tracuu-f365b.firebaseapp.com",
+      projectId: "tracuu-f365b",
+      storageBucket: "tracuu-f365b.firebasestorage.app",
+      messagingSenderId: "699665929866",
+      appId: "1:699665929866:web:2451f958ca38e11a57ff73",
+      measurementId: "G-H7CLG3F6W9"
+    };
+    
+    const AUTH_DOMAIN = "school.local"; 
+    const DRL_BASE = 100;
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    let currentUser = null;
+    let userData = null;
+
+    // ==========================================
+    // TIỆN ÍCH
+    // ==========================================
+    const normName = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/\s+/g, " ").trim().toLowerCase();
+    const cleanCell = (s) => String(s ?? "").replace(/_x000D_/g, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+    
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      setTimeout(() => t.classList.remove("show"), 3000);
+    }
+
+    function closeModal() {
+      document.getElementById("modal").style.display = "none";
+    }
+
+    // ==========================================
+    // XỬ LÝ ĐĂNG NHẬP / ĐĂNG XUẤT
+    // ==========================================
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnLogin");
+      const err = document.getElementById("loginErr");
+      btn.textContent = "Đang xử lý..."; btn.disabled = true; err.textContent = "";
+      
+      const u = document.getElementById("username").value.trim();
+      const p = document.getElementById("password").value;
+      const email = u.includes("@") ? u : `${u}@${AUTH_DOMAIN}`;
+      
+      try {
+        await signInWithEmailAndPassword(auth, email, p);
+      } catch (ex) {
+        err.textContent = "Sai tên đăng nhập hoặc mật khẩu.";
+        btn.textContent = "Đăng nhập"; btn.disabled = false;
+      }
+    });
+
+    window.logout = async () => {
+      await signOut(auth);
+      location.reload();
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        const snap = await getDoc(doc(db, "users", user.uid));
+        if (snap.exists() && snap.data().active !== false) {
+          currentUser = user;
+          userData = snap.data();
+          
+          document.getElementById("btnLogout").classList.remove("hidden");
+          document.getElementById("view-login").classList.add("hidden");
+          
+          if (userData.role === "admin") {
+            document.getElementById("view-admin").classList.remove("hidden");
+            initAdmin();
+          } else {
+            document.getElementById("view-student").classList.remove("hidden");
+            initStudent();
+          }
+        } else {
+          await signOut(auth); location.reload();
+        }
+      } else {
+        document.getElementById("btnLogout").classList.add("hidden");
+        document.getElementById("view-admin").classList.add("hidden");
+        document.getElementById("view-student").classList.add("hidden");
+        document.getElementById("view-login").classList.remove("hidden");
+        document.getElementById("btnLogin").textContent = "Đăng nhập";
+        document.getElementById("btnLogin").disabled = false;
+        document.getElementById("loginForm").reset();
+      }
+    });
+
+    // ==========================================
+    // GIAO DIỆN HỌC SINH
+    // ==========================================
+    async function initStudent() {
+      const grid = document.getElementById("studentGrid");
+      grid.innerHTML = "<p>Đang tải dữ liệu...</p>";
+      
+      const sid = userData.studentId;
+      if (!sid) { grid.innerHTML = "<p>Lỗi: Chưa gắn dữ liệu HS.</p>"; return; }
+      
+      document.getElementById("stGreeting").textContent = `Xin chào, ${userData.ho_ten || userData.username}`;
+
+      let vis = {};
+      try { const v = await getDoc(doc(db, "settings", "visibility")); vis = v.exists() ? v.data() : {}; } catch(_) {}
+      
+      const safeGet = async (col) => {
+        try { const d = await getDoc(doc(db, col, sid)); return d.exists() ? d.data() : null; } catch(_) { return null; }
+      };
+      
+      const st = await safeGet("students");
+      const drl = vis.show_drl ? await safeGet("drl_public") : null;
+      const vph = vis.show_vi_pham ? await safeGet("drl_vi_pham") : null;
+      const tdu = vis.show_tuyen_duong ? await safeGet("drl_tuyen_duong") : null;
+      const pt = vis.show_phong_trao ? await safeGet("phong_trao") : null;
+      const ht = vis.show_hoc_tap ? await safeGet("hoc_tap") : null;
+
+      let html = "";
+
+      if (vis.show_drl) {
+        const diem = drl ? Math.max(0, DRL_BASE - (Number(drl.tong_diem_tru) || 0)) : "—";
+        const ranks = {1:"Cần cố gắng", 2:"Khá", 3:"Tốt", 4:"Xuất sắc"};
+        const rank = drl && drl.xep_hang ? ranks[drl.xep_hang] || `Hạng ${drl.xep_hang}` : "—";
+        html += `<article class="card"><div class="card-body"><div class="card-top"><div class="card-icon">⭐</div><span class="badge badge-live">Đã cập nhật</span></div><h2 class="card-title">Kết quả Rèn luyện</h2><p class="card-desc">Điểm rèn luyện và xếp loại thi đua của bạn.</p></div><div class="stat-box"><div class="stat-item"><span class="stat-val">${diem}</span><span class="stat-lbl">Điểm</span></div><div class="stat-item"><span class="stat-val" style="color:${drl?.xep_hang==1?'var(--danger)':'var(--emerald-500)'}">${rank}</span><span class="stat-lbl">Xếp loại</span></div></div></article>`;
+      }
+
+      if (vis.show_phong_trao) {
+        html += `<article class="card"><div class="card-body"><div class="card-top"><div class="card-icon">🚩</div><span class="badge badge-live">Hoạt động</span></div><h2 class="card-title">Điểm Phong trào</h2><p class="card-desc">Điểm thưởng từ các hoạt động phong trào.</p></div><div class="stat-box"><div class="stat-item"><span class="stat-val" style="color:var(--accent)">+${pt?.tong_diem || 0}</span><span class="stat-lbl">Điểm cộng</span></div></div></article>`;
+      }
+
+      if (vis.show_hoc_tap) {
+        html += `<article class="card"><div class="card-body"><div class="card-top"><div class="card-icon">📚</div><span class="badge badge-blue">Học kỳ</span></div><h2 class="card-title">Kết quả Học tập</h2><p class="card-desc">Bảng điểm chi tiết các môn học.</p></div><button class="btn-card primary" onclick="showDetail('hoc_tap')">Xem Bảng Điểm</button></article>`;
+      }
+
+      if (vis.show_vi_pham) {
+        const count = (vph?.items || []).length;
+        html += `<article class="card"><div class="card-body"><div class="card-top"><div class="card-icon">⚠️</div><span class="badge ${count > 0 ? 'badge-warn' : 'badge-live'}">${count > 0 ? 'Cần chú ý' : 'Sạch'}</span></div><h2 class="card-title">Lịch sử Vi phạm</h2><p class="card-desc">Danh sách các lỗi vi phạm nội quy.</p></div>${count === 0 ? '<div class="stat-box" style="color:var(--emerald-500);font-weight:600">🎉 Bạn không có vi phạm</div>' : `<button class="btn-card outline" onclick="showDetail('vi_pham')">Xem ${count} Vi Phạm</button>`}</article>`;
+      }
+
+      if (vis.show_tuyen_duong) {
+        const count = (tdu?.items || []).length;
+        html += `<article class="card"><div class="card-body"><div class="card-top"><div class="card-icon">🏆</div><span class="badge badge-blue">Thành tích</span></div><h2 class="card-title">Tuyên dương</h2><p class="card-desc">Ghi nhận những nỗ lực, thành tích học tập.</p></div>${count === 0 ? '<div class="stat-box" style="color:var(--text-muted)">Hãy tiếp tục cố gắng!</div>' : `<button class="btn-card outline" onclick="showDetail('tuyen_duong')">Xem ${count} Thành Tích</button>`}</article>`;
+      }
+
+      html += `<article class="card"><div class="card-body"><div class="card-top"><div class="card-icon">👤</div><span class="badge badge-blue">Hồ sơ</span></div><h2 class="card-title">Thông tin Cá nhân</h2><p class="card-desc">Họ tên: <b>${st?.ho_ten || userData.ho_ten || '—'}</b><br>Lớp: <b>${st?.lop || '—'}</b></p></div></article>`;
+
+      grid.innerHTML = html;
+      window._stData = { vph, tdu, ht };
+    }
+
+    window.showDetail = (type) => {
+      const modal = document.getElementById("modal");
+      const body = document.getElementById("modalBody");
+      const { vph, tdu, ht } = window._stData;
+      let html = "";
+
+      if (type === 'vi_pham') {
+        html = `<h2 style="color:var(--danger);margin-top:0">⚠️ Chi tiết Vi phạm</h2>`;
+        (vph.items || []).forEach(it => { html += `<div class="list-item bad"><div>${it.noi_dung}</div><div style="font-size:0.75rem;color:var(--text-muted);margin-top:4px">-${it.diem_tru} điểm</div></div>`; });
+      } 
+      else if (type === 'tuyen_duong') {
+        html = `<h2 style="color:var(--emerald-500);margin-top:0">🏆 Thành tích & Tuyên dương</h2>`;
+        (tdu.items || []).forEach(it => { html += `<div class="list-item good"><div>${it.noi_dung}</div></div>`; });
+      }
+      else if (type === 'hoc_tap') {
+        html = `<h2 style="color:var(--accent);margin-top:0">📚 Bảng điểm Học tập</h2><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Môn</th><th style="text-align:right">Điểm</th></tr></thead><tbody>`;
+        (ht.items || []).forEach(it => { html += `<tr><td>${it.noi_dung}</td><td style="text-align:right;font-weight:700">${Number(it.diem).toFixed(1)}</td></tr>`; });
+        html += `</tbody></table></div>`;
+        if (ht.diem_tb) html += `<div style="margin-top:1rem;text-align:right;font-weight:700">Điểm TB: <span style="color:var(--accent);font-size:1.2rem">${ht.diem_tb}</span></div>`;
+      }
+      body.innerHTML = html;
+      modal.style.display = "flex";
+    };
+
+    // ==========================================
+    // GIAO DIỆN ADMIN
+    // ==========================================
+    window.switchTab = (id) => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".admin-panel").forEach(p => p.classList.remove("active"));
+      document.querySelector(`button[onclick="switchTab('${id}')"]`).classList.add("active");
+      document.getElementById(id).classList.add("active");
+      
+      if(id === 'tab-accounts') loadAccounts();
+      if(id === 'tab-visibility') loadVisibility();
+    };
+
+    async function initAdmin() {
+      document.querySelectorAll(".file-input").forEach(inp => {
+        inp.onchange = (e) => handleExcelUpload(e.target.files[0], e.target.dataset.type);
+      });
+    }
+
+    async function handleExcelUpload(file, type) {
+      if (!file) return;
+      const status = document.getElementById("uploadStatus");
+      status.textContent = "Đang xử lý file...";
+
+      try {
+        const ab = await file.arrayBuffer();
+        const wb = XLSX.read(ab, { type: "array" });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "" });
+        
+        if (rows.length < 2) throw new Error("File rỗng");
+        const headers = rows[0].map(h => normName(h));
+        const data = rows.slice(1).filter(r => r.some(c => cleanCell(c) !== ""));
+
+        let idxName = 1, idxContent = 2, idxScore = 3, idxRank = 4;
+        headers.forEach((h, i) => {
+          if (h.includes("ten")) idxName = i;
+          if (h.includes("loi") || h.includes("noi_dung")) idxContent = i;
+          if (h.includes("diem") || h.includes("tru")) idxScore = i;
+          if (h.includes("hang") || h.includes("xep")) idxRank = i;
+        });
+
+        const studentsSnap = await getDocs(collection(db, "students"));
+        const byNorm = new Map();
+        studentsSnap.forEach(d => byNorm.set(d.data().ho_ten_norm, { id: d.id, ...d.data() }));
+
+        const batch = writeBatch(db);
+        let count = 0;
+        const now = serverTimestamp();
+        const mapHS = new Map();
+        for (const r of data) {
+          const name = cleanCell(r[idxName]);
+          if (!name) continue;
+          const nn = normName(name);
+          if (!mapHS.has(nn)) mapHS.set(nn, { name, rows: [] });
+          mapHS.get(nn).rows.push(r);
+        }
+
+        for (const [nn, { name, rows }] of mapHS.entries()) {
+          let s = byNorm.get(nn);
+          let sid = s ? s.id : doc(collection(db, "students")).id;
+          
+          if (!s) batch.set(doc(db, "students", sid), { ho_ten: name, ho_ten_norm: nn, updated_at: now });
+
+          if (type === "drl") {
+            const totalTru = rows.reduce((sum, r) => sum + (Number(cleanCell(r[idxScore])) || 0), 0);
+            const rank = rows[0] ? cleanCell(rows[0][idxRank]) : "";
+            const viPham = [];
+            rows.forEach(r => { const txt = cleanCell(r[idxContent]); if (txt) txt.split("\n").forEach(l => { if(l.trim()) viPham.push({ noi_dung: l.trim().replace(/^-/, ''), diem_tru: 0 }) }); });
+            batch.set(doc(db, "drl_public", sid), { tong_diem_tru: totalTru, xep_hang: rank, updated_at: now });
+            batch.set(doc(db, "drl_vi_pham", sid), { items: viPham, updated_at: now });
+          } 
+          else if (type === "phong_trao") {
+            const items = rows.map(r => ({ noi_dung: cleanCell(r[idxContent]), diem: Number(cleanCell(r[idxScore])) || 0 }));
+            const total = items.reduce((sum, i) => sum + i.diem, 0);
+            batch.set(doc(db, "phong_trao", sid), { items, tong_diem: total, updated_at: now });
+          } 
+          else if (type === "hoc_tap") {
+            const items = rows.map(r => ({ noi_dung: cleanCell(r[idxContent]), diem: Number(cleanCell(r[idxScore])) || 0 }));
+            const validScores = items.map(i => i.diem).filter(n => n > 0);
+            const dtb = validScores.length ? (validScores.reduce((a,b)=>a+b,0) / validScores.length).toFixed(1) : 0;
+            batch.set(doc(db, "hoc_tap", sid), { items, diem_tb: dtb, updated_at: now });
+          }
+          count++;
+        }
+        await batch.commit();
+        status.textContent = `✅ Đã cập nhật thành công ${count} học sinh!`;
+        status.style.color = "var(--emerald-500)";
+      } catch (ex) {
+        status.textContent = "❌ Lỗi: " + ex.message; status.style.color = "var(--danger)";
+      }
+    }
+
+    async function loadAccounts() {
+      const tbody = document.querySelector("#accountsTable tbody");
+      tbody.innerHTML = "<tr><td colspan='4'>Đang tải...</td></tr>";
+      
+      const usersSnap = await getDocs(collection(db, "users"));
+      const studentsSnap = await getDocs(collection(db, "students"));
+      const studentMap = new Map();
+      studentsSnap.forEach(d => studentMap.set(d.id, d.data()));
+
+      let html = "";
+      usersSnap.forEach(doc => {
+        const u = doc.data();
+        if (u.role !== 'student') return;
+        const st = studentMap.get(u.studentId);
+        const isActive = u.active !== false;
+        
+        html += `<tr>
+          <td><b>${u.username}</b></td>
+          <td>${st ? st.ho_ten : '—'}</td>
+          <td><span style="color:${isActive ? 'var(--emerald-500)' : 'var(--danger)'};font-weight:600">${isActive ? 'Hoạt động' : 'Đã khóa'}</span></td>
+          <td>
+            <button class="btn-sm" onclick="toggleLock('${doc.id}', ${!isActive})">${isActive ? 'Khóa' : 'Mở khóa'}</button>
+            <button class="btn-sm danger" onclick="deleteAccount('${doc.id}', '${u.studentId}')">Xóa</button>
+          </td>
+        </tr>`;
+      });
+      tbody.innerHTML = html || "<tr><td colspan='4'>Chưa có tài khoản</td></tr>";
+    }
+
+    window.toggleLock = async (uid, active) => {
+      await updateDoc(doc(db, "users", uid), { active });
+      loadAccounts();
+    };
+
+    window.deleteAccount = async (uid, sid) => {
+      if (!confirm("Bạn có chắc chắn muốn xóa tài khoản này? Toàn bộ điểm của học sinh này cũng sẽ bị xóa và không thể khôi phục!")) return;
+      
+      const batch = writeBatch(db);
+      batch.delete(doc(db, "users", uid));
+      
+      if (sid) {
+        batch.delete(doc(db, "students", sid));
+        batch.delete(doc(db, "drl_public", sid));
+        batch.delete(doc(db, "drl_vi_pham", sid));
+        batch.delete(doc(db, "drl_tuyen_duong", sid));
+        batch.delete(doc(db, "phong_trao", sid));
+        batch.delete(doc(db, "hoc_tap", sid));
+      }
+      
+      await batch.commit();
+      showToast("Đã xóa tài khoản thành công");
+      loadAccounts();
+    };
+
+    window.bulkCreateAccounts = async () => {
+      if (!confirm("Tạo tài khoản cho tất cả HS chưa có? (Mật khẩu mặc định: 123456)")) return;
+      
+      const usersSnap = await getDocs(collection(db, "users"));
+      const usedSids = new Set();
+      usersSnap.forEach(d => usedSids.add(d.data().studentId));
+
+      const studentsSnap = await getDocs(collection(db, "students"));
+      let count = 0;
+
+      for (const d of studentsSnap.docs) {
+        if (usedSids.has(d.id)) continue;
+        const s = d.data();
+        const username = normName(s.ho_ten).replace(/\s+/g, "");
+        const email = `${username}@${AUTH_DOMAIN}`;
+        const pw = "123456";
+
+        try {
+          const secName = "sec-" + Date.now();
+          const secApp = initializeApp(firebaseConfig, secName);
+          const secAuth = getAuth(secApp);
+          const cred = await createUserWithEmailAndPassword(secAuth, email, pw);
+          await signOut(secAuth);
+          await deleteApp(secApp);
+
+          await setDoc(doc(db, "users", cred.user.uid), {
+            role: "student", studentId: d.id, username, active: true, ho_ten: s.ho_ten
+          });
+          count++;
+        } catch (ex) { console.warn("Lỗi tạo", username, ex.message); }
+      }
+      showToast(`Đã tạo ${count} tài khoản`);
+      loadAccounts();
+    };
+
+    const VIS_KEYS = [
+      ["show_drl", "Điểm rèn luyện"], ["show_xep_loai", "Xếp loại rèn luyện"],
+      ["show_vi_pham", "Chi tiết vi phạm"], ["show_tuyen_duong", "Chi tiết tuyên dương"],
+      ["show_phong_trao", "Điểm phong trào"], ["show_hoc_tap", "Điểm học tập"]
+    ];
+
+    async function loadVisibility() {
+      const box = document.getElementById("visList");
+      box.innerHTML = "Đang tải...";
+      const snap = await getDoc(doc(db, "settings", "visibility"));
+      const v = snap.exists() ? snap.data() : {};
+
+      box.innerHTML = VIS_KEYS.map(([k, label]) => `
+        <div class="vis-row">
+          <span>${label}</span>
+          <label class="switch">
+            <input type="checkbox" data-key="${k}" ${v[k] !== false ? "checked" : ""} onchange="toggleVis('${k}', this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>`).join("");
+    }
+
+    window.toggleVis = async (key, val) => {
+      await setDoc(doc(db, "settings", "visibility"), { [key]: val }, { merge: true });
+      showToast("Đã lưu cấu hình");
+    };
+  </script>
+</body>
+</html>
